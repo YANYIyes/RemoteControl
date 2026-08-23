@@ -20,6 +20,7 @@ android/.gradle/
 
 # ===== 未完成项目(fastdesk, 暂不提交, 完成后单独提) =====
 fastdesk-delivery/
+android/app/src/main/java/com/fastdesk/
 
 # ===== 系统 =====
 Thumbs.db
