@@ -1,4 +1,4 @@
-package com.remotecontrol.app
+package com.chametrol.app
 
 import android.app.Activity
 
@@ -18,11 +18,11 @@ object AppTheme {
     fun apply(activity: Activity) {
         val name = currentName(activity)
         val id = when (name) {
-            "purple" -> R.style.Theme_RemoteControl_Purple
-            "green" -> R.style.Theme_RemoteControl_Green
-            "orange" -> R.style.Theme_RemoteControl_Orange
-            "night" -> R.style.Theme_RemoteControl_Night
-            else -> R.style.Theme_RemoteControl
+            "purple" -> R.style.Theme_Chametrol_Purple
+            "green" -> R.style.Theme_Chametrol_Green
+            "orange" -> R.style.Theme_Chametrol_Orange
+            "night" -> R.style.Theme_Chametrol_Night
+            else -> R.style.Theme_Chametrol
         }
         activity.setTheme(id)
     }

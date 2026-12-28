@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-# 远程控制 - 截图工具 (Python + mss)
+# Chametrol - 截图工具 (Python + mss)
 # 常驻循环：stdin 读空行触发 -> 截全屏 -> stdout 输出 base64 JPEG
 import sys
 import base64

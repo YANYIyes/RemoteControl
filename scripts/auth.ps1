@@ -1,5 +1,5 @@
 ﻿# ============================================================================
-#  Remote Control - Device Authorization Tool
+#  Chametrol - Device Authorization Tool
 #  Usage:
 #    .\auth.ps1 list                     show whitelist
 #    .\auth.ps1 allow <serial> [name]    allow & bind a device

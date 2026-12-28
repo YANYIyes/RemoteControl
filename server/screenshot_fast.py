@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-RemoteControl Fast Screenshot - DXGI hardware capture + parallel JPEG encode (借鉴 FastDesk v2.0)
+Chametrol Fast Screenshot - DXGI hardware capture + parallel JPEG encode (借鉴 FastDesk v2.0)
 常驻进程: stdin 每收到一行就取最新帧 -> stdout 输出 base64 JPEG (帧去重: 无变化输出空行)
 - DXGI (dxcam) 硬件捕获, 后台 120fps
 - 6 线程并行 JPEG 编码(破单线程瓶颈)
@@ -55,28 +55,39 @@ def init_capture():
             if cam is None:
                 cam = dxcam.create()
             cam.start(target_fps=MAX_FPS, video_mode=False)
-            print("[FastShot] DXGI capture @%dfps" % MAX_FPS, flush=True)
+            print("[FastShot] DXGI capture @%dfps" % MAX_FPS, file=sys.stderr, flush=True)
             return True
         except Exception as e:
-            print("[FastShot] dxcam init fail: %s -> mss" % e, flush=True)
+            print("[FastShot] dxcam init fail: %s -> mss" % e, file=sys.stderr, flush=True)
             cam = None
             HAS_DXGI = False
     if not HAS_DXGI and HAS_MSS:
         try:
             sct = mss.mss()
-            print("[FastShot] mss capture", flush=True)
+            print("[FastShot] mss capture", file=sys.stderr, flush=True)
             return True
         except Exception as e:
-            print("[FastShot] mss init fail: %s" % e, flush=True)
+            print("[FastShot] mss init fail: %s" % e, file=sys.stderr, flush=True)
             return False
     return HAS_DXGI or sct is not None
 
 
 def grab_latest_raw():
-    """取最新 raw 帧(numpy RGB), 无则 None"""
+    """取最新 raw 帧(numpy RGB), 无则 None
+    关键: DXGI 在 RDP/会话切换时触发 access loss (0x887A0026), get_latest_frame() 返回 None
+    此时无缝回退 mss 兜底, 避免一帧都出不来"""
     if cam is not None:
         try:
-            return cam.get_latest_frame()
+            f = cam.get_latest_frame()
+            if f is not None:
+                return f
+            # DXGI access lost / no new frame -> 回退 mss
+            if sct is not None:
+                try:
+                    shot = sct.grab(sct.monitors[1])
+                    return np.frombuffer(shot.rgb, dtype=np.uint8).reshape(shot.height, shot.width, 3)
+                except Exception:
+                    return None
         except Exception:
             return None
     if sct is not None:
@@ -157,9 +168,9 @@ def maybe_latest_jpeg():
 def main():
     global _running
     if not init_capture():
-        print("[FastShot] ERROR: no capture backend", flush=True)
+        print("[FastShot] ERROR: no capture backend", file=sys.stderr, flush=True)
         sys.exit(1)
-    print("[FastShot] Ready. blank line -> base64 JPEG. (q%d, %d encoders)" % (JPEG_QUALITY, ENCODE_WORKERS), flush=True)
+    print("[FastShot] Ready. blank line -> base64 JPEG. (q%d, %d encoders)" % (JPEG_QUALITY, ENCODE_WORKERS), file=sys.stderr, flush=True)
 
     # 启动编码池
     for _ in range(ENCODE_WORKERS):

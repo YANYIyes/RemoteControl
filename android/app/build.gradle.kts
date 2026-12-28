@@ -13,21 +13,21 @@ if (ksFile.exists()) {
 }
 
 android {
-    namespace = "com.remotecontrol.app"
+    namespace = "com.chametrol.app"
     compileSdk = 36
 
     defaultConfig {
-        applicationId = "com.remotecontrol.app"
+        applicationId = "com.chametrol.app"
         minSdk = 26
         targetSdk = 36
-        versionCode = 3
-        versionName = "2.0"
+        versionCode = 4
+        versionName = "2.1"
     }
 
     signingConfigs {
         create("release") {
             if (ksFile.exists()) {
-                storeFile = rootProject.file("remote-control.keystore")
+                storeFile = rootProject.file("chametrol.keystore")
                 storePassword = (keystoreProps["storePassword"] ?: "").toString()
                 keyAlias = (keystoreProps["keyAlias"] ?: "").toString()
                 keyPassword = (keystoreProps["keyPassword"] ?: "").toString()

@@ -1,4 +1,4 @@
-﻿# 远程控制 - 系统信息采集 (UTF-8 BOM) 输出 JSON 到 stdout
+﻿# Chametrol - 系统信息采集 (UTF-8 BOM) 输出 JSON 到 stdout
 $ErrorActionPreference = 'SilentlyContinue'
 $os = Get-CimInstance Win32_OperatingSystem
 $cs = Get-CimInstance Win32_ComputerSystem

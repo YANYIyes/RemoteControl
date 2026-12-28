@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">远程控制</string>
+    <string name="app_name">Chametrol</string>
 
     <!-- 设置 -->
     <string name="setting_server_hint">服务器地址，如 wss://remote.641188.xyz</string>

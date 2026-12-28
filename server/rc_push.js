@@ -1,4 +1,4 @@
-// 远程控制 v2.0 - 主动推送模块
+// Chametrol v2.1 - 主动推送模块
 // 功能: CPU 告警巡检 / 进程消失监控 / 定时关机调度
 // 由 control_server.js 挂接 (require + registerDevice + start)
 'use strict';
@@ -190,6 +190,7 @@ function stopSysInfoAll() {
 
 // ---------- 定时关机调度 ----------
 // schedules: [{ serial, time: Date, repeat: 'once'|'daily' }]
+const POWER_ENABLED = process.env.RC_ENABLE_POWER === '1';
 const schedules = [];
 function addSchedule(serial, timeStr) {
   const m = /^(\d{1,2}):(\d{2})$/.exec(String(timeStr).trim());
@@ -229,9 +230,16 @@ function tickSchedules(log) {
   for (let i = schedules.length - 1; i >= 0; i--) {
     const s = schedules[i];
     if (now >= s.time.getTime()) {
+      if (!POWER_ENABLED) {
+        // v2.1: 关机/重启已全局停用（2026-09-30），调度到点仅通知、不执行，避免绕过停用
+        push(s.serial, 'push.scheduled_shutdown', '🕐 定时关机时间到，但关机功能已被管理员停用，未执行');
+        if (log) log('定时关机触发但电源功能已停用: ' + s.serial + ' (RC_ENABLE_POWER!=1)', 'WARN');
+        schedules.splice(i, 1);
+        continue;
+      }
       push(s.serial, 'push.scheduled_shutdown', '🕐 定时关机时间到! 10 秒后关机');
       if (log) log('定时关机触发: ' + s.serial, 'WARN');
-      spawn('shutdown', ['/s', '/t', '10', '/c', '远程控制: 定时关机'], { windowsHide: true, detached: true }).unref();
+      spawn('shutdown', ['/s', '/t', '10', '/c', 'Chametrol: 定时关机'], { windowsHide: true, detached: true }).unref();
       if (s.repeat === 'daily') {
         s.time = new Date(s.time.getTime() + 24 * 3600 * 1000); // 明天
       } else {

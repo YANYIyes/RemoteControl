@@ -1,4 +1,4 @@
-package com.remotecontrol.app
+package com.chametrol.app
 
 import android.os.Build
 import android.provider.Settings
@@ -61,6 +61,10 @@ class WsClient(private val context: Context) {
     fun connect(serverUrl: String) {
         userDisconnected = false
         currentUrl = serverUrl
+        // 手动连接: 取消任何正在进行的自动重连任务, 避免两路连接冲突
+        reconnectJob?.cancel()
+        reconnectJob = null
+        listener?.onStatus("connecting", detail = "connecting")
         _connect()
     }
 
@@ -111,9 +115,13 @@ class WsClient(private val context: Context) {
 
     /** 断开当前底层连接 (不触发重连) */
     private fun disconnectInternal() {
-        ws?.close(1000, "reconnect")
+        try {
+            ws?.close(1000, "reconnect")
+        } catch (_: Exception) {}
         ws = null
-        client?.dispatcher?.executorService?.shutdown()
+        try {
+            client?.dispatcher?.executorService?.shutdown()
+        } catch (_: Exception) {}
         client = null
     }
 
@@ -121,10 +129,11 @@ class WsClient(private val context: Context) {
     private fun scheduleReconnect() {
         if (userDisconnected) return
         if (reconnectJob?.isActive == true) return
+        listener?.onStatus("reconnecting", "连接断开，5秒后自动重连")
         reconnectJob = scope.launch {
             delay(5000)
             if (!userDisconnected && connected == false) {
-                listener?.onStatus("connecting")
+                listener?.onStatus("connecting", detail = "正在重连…")
                 _connect()
             }
         }
@@ -133,10 +142,12 @@ class WsClient(private val context: Context) {
     fun disconnect() {
         userDisconnected = true
         reconnectJob?.cancel()
+        reconnectJob = null
         scope.cancel()
         scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
         disconnectInternal()
         connected = false
+        listener?.onStatus("disconnected", "已手动断开")
     }
 
     private fun sendHello() {
@@ -251,6 +262,12 @@ class WsClient(private val context: Context) {
     suspend fun fileList(dir: String): JSONObject {
         val params = JSONObject().apply { put("path", dir) }
         return request("file.list", params)
+    }
+
+    /** v2.1: 文件内容预览（文本/图片，只读） */
+    suspend fun filePreview(path: String): JSONObject {
+        val params = JSONObject().apply { put("path", path) }
+        return request("file.preview", params)
     }
 
     /** 启动实时屏幕观看 (返回实际 fps), 截图帧通过 onScreenFrame 回调 */

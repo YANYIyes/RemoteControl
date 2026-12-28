@@ -1,7 +1,7 @@
 # ===== 签名密钥 (绝不可公开!) =====
 *.keystore
 keystore.properties
-android/remote-control.keystore
+android/chametrol.keystore
 android/keystore.properties
 
 # ===== 运行时数据 / 日志 =====

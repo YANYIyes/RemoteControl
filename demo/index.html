@@ -3,8 +3,8 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>远程控制 Remote Control — 交互演示</title>
-<meta name="description" content="远程控制 Remote Control 纯前端交互演示，界面与真实 App 一致。安全：所有数据均为模拟，不会真正控制任何电脑。">
+<title>Chametrol — 交互演示</title>
+<meta name="description" content="Chametrol 纯前端交互演示，界面与真实 App 一致。安全：所有数据均为模拟，不会真正控制任何电脑。">
 <style>
 /* ========== 全局主题 ========== */
 :root {
@@ -120,7 +120,7 @@ body {
 <body>
 <div class="app" id="app">
   <!-- 标题 -->
-  <div class="title">远程控制</div>
+  <div class="title">Chametrol</div>
   <div class="tvDevice" id="tvDevice">未连接</div>
   <div class="tvSerial" id="tvSerial">序列号：--</div>
   <div class="tvStatus" id="tvStatus">⚪ 未连接</div>
@@ -131,13 +131,13 @@ body {
     <button class="btn primary" id="btnConnect" onclick="app.connect()">🔌 连接</button>
   </div>
 
-  <!-- 电源卡片 -->
-  <div class="card">
-    <div class="card-title">电源操作</div>
+  <!-- 电源卡片 [DISABLED 2026-09-30] 关机/重启按钮已停用（服务端已拒绝执行） -->
+  <div class="card" style="opacity:.5">
+    <div class="card-title">电源操作（已禁用）</div>
     <div class="row">
-      <button class="btn red" onclick="app.power('shutdown')">⏻ 关机</button>
+      <button class="btn red" disabled title="关机功能已被管理员停用">⏻ 关机</button>
       <div class="space"></div>
-      <button class="btn blue" onclick="app.power('reboot')">🔁 重启</button>
+      <button class="btn blue" disabled title="重启功能已被管理员停用">🔁 重启</button>
     </div>
   </div>
 
@@ -228,23 +228,13 @@ const app = {
       btn.textContent='🔌 连接'; btn.style.background='';
     }
   },
+  // [DISABLED 2026-09-30] 电源操作已停用：不再弹确认框、不再发送指令
   power: function(action) {
-    const t=action==='shutdown'?'关机':'重启';
-    document.getElementById('modalTitle').textContent='⚠️ 确认'+t;
-    document.getElementById('modalText').textContent='确定要'+t+'电脑吗？';
-    document.getElementById('modalOkBtn').onclick=()=>{ this.doPower(action); };
-    document.getElementById('modal').style.display='flex';
+    alert('关机 / 重启功能已被管理员停用');
   },
   doPower: function(action) {
-    document.getElementById('modal').style.display='none';
-    const sub=document.getElementById('subPage');
-    sub.style.display='block';
-    document.getElementById('subContent').innerHTML=
-      '<div style="text-align:center; padding:40px 20px">'+
-      '<div style="font-size:64px">💤</div>'+
-      '<h3 style="margin:16px 0">正在'+(action==='shutdown'?'关机':'重启')+'...</h3>'+
-      '<p style="color:#b88600; background:#fff4e5; padding:8px 12px; border-radius:8px; display:inline-block">'+
-      '⚠️ 仅模拟动画 · 未执行任何真实操作</p></div>'
+    // [DISABLED 2026-09-30] 原 doPower 实现已移除，服务端也不会执行
+    alert('关机 / 重启功能已被管理员停用');
   },
   open: function(page) {
     const handlers={sysinfo:this.viewSysinfo, files:this.viewFiles, screen:this.viewScreen};

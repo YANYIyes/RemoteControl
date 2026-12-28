@@ -1,4 +1,4 @@
-﻿# 远程控制 - 轻量系统信息采集 (UTF-8 BOM) 快速版, 适合高频轮询
+﻿# Chametrol - 轻量系统信息采集 (UTF-8 BOM) 快速版, 适合高频轮询
 # 减少 CIM 调用, 用 WMI 替代 Get-CimInstance 提高响应速度
 $ErrorActionPreference = 'SilentlyContinue'
 

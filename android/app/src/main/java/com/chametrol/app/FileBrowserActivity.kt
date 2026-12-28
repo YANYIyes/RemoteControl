@@ -1,8 +1,11 @@
-package com.remotecontrol.app
+package com.chametrol.app
 
+import android.graphics.BitmapFactory
 import android.os.Bundle
+import android.util.Base64
 import android.view.LayoutInflater
 import android.widget.*
+import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 import androidx.lifecycle.lifecycleScope
 import androidx.recyclerview.widget.LinearLayoutManager
@@ -17,10 +20,49 @@ class FileBrowserActivity : AppCompatActivity() {
     private lateinit var tvPath: TextView
     private lateinit var btnUp: Button
 
-    private val ws = RemoteControlApp.ws
+    private val ws = ChametrolApp.ws
     private var currentPath = "C:/"
     private val adapter = FileAdapter { item ->
-        if (item.isDir) enter(item.name) else toast(item.name)
+        if (item.isDir) enter(item.name) else preview(item)
+    }
+
+    /** v2.1: 点击文件 → 服务端 file.preview 只读预览（文本/图片） */
+    private fun preview(item: FileAdapter.Item) {
+        val p = if (currentPath.endsWith("/") || currentPath.endsWith("\\"))
+            currentPath + item.name else currentPath + "/" + item.name
+        lifecycleScope.launch {
+            try {
+                val r = ws.filePreview(p)
+                if (!r.optBoolean("ok", false)) {
+                    toast(r.optString("error", "预览失败")); return@launch
+                }
+                if (r.optString("kind") == "image") {
+                    val bytes = Base64.decode(r.optString("dataBase64", ""), Base64.DEFAULT)
+                    val bmp = BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
+                    if (bmp != null) {
+                        ImageView(this@FileBrowserActivity).also { iv ->
+                            iv.setImageBitmap(bmp)
+                            iv.adjustViewBounds = true
+                            iv.scaleType = ImageView.ScaleType.FIT_CENTER
+                        }.let { iv ->
+                            AlertDialog.Builder(this@FileBrowserActivity)
+                                .setTitle(item.name)
+                                .setView(iv)
+                                .setPositiveButton("关闭", null)
+                                .show()
+                        }
+                    } else toast("图片解码失败")
+                } else {
+                    val text = r.optString("text", "")
+                    val body = if (r.optBoolean("truncated", false)) text + "\n\n…（内容过长，已截断）" else text
+                    AlertDialog.Builder(this@FileBrowserActivity)
+                        .setTitle(item.name)
+                        .setMessage(body)
+                        .setPositiveButton("关闭", null)
+                        .show()
+                }
+            } catch (e: Exception) { toast(e.message ?: "预览失败") }
+        }
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {

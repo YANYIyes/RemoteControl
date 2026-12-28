@@ -1,4 +1,4 @@
-package com.remotecontrol.app
+package com.chametrol.app
 
 import android.app.Application
 import android.content.Context
@@ -9,7 +9,7 @@ import android.content.Intent
  * 避免 MainActivity / ScreenActivity 各自创建连接
  * v2.0: 启动时按设置决定是否拉起前台监控服务(后台常驻)
  */
-class RemoteControlApp : Application() {
+class ChametrolApp : Application() {
     companion object {
         lateinit var ws: WsClient
             private set

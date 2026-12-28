@@ -1,4 +1,4 @@
-# RemoteControl — 用手机远程控制你的 Windows 电脑
+# Chametrol — 用手机远程控制你的 Windows 电脑
 
 > 一个轻量级 **Android → Windows** 远程控制方案：手机是遥控器，Windows 上跑一个零依赖的 Node.js 服务端。通过安全的 **WebSocket 长连接** 通信——不需要桌面程序、不需要额外运行时（只要有 Node）。
 

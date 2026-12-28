@@ -1,5 +1,5 @@
 /**
- * Remote Control Server v2.0 (远程控制服务端)
+ * Chametrol Server v2.1 (Chametrol 服务端)
  * -------------------------------------------------
  * 功能：
  *   - 通过 WebSocket 接收 Android APK 的连接
@@ -16,12 +16,16 @@ const WebSocket = require('ws');
 const { exec, spawn } = require('child_process');
 const fs = require('fs');
 const path = require('path');
+const { SERVER_VERSION, POWER_ENABLED, sysinfoScript } = require('./rc_upgrade.js');
 const { handleFeatures, cleanupViewer } = require('./rc_features.js');
 const push = require('./rc_push.js');
 
 // ---------- 配置 ----------
 const ROOT = __dirname;
 const PORT = Number(process.env.RC_PORT || 8899);
+const HOST = process.env.RC_HOST || '0.0.0.0';
+const TLS_CERT = process.env.RC_TLS_CERT || '';
+const TLS_KEY = process.env.RC_TLS_KEY || '';
 const WHITELIST_FILE = path.join(ROOT, 'whitelist.json');
 const LOG_FILE = path.join(ROOT, 'control.log');
 const MAX_LOG_BYTES = 2 * 1024 * 1024; // 2MB 轮转
@@ -102,15 +106,18 @@ async function killProcess(pid) {
   if (r.code === 0) return { ok: true };
   return { error: '未能终止进程 PID=' + pid + ' (可能不存在或无权限)' };
 }
+// [DISABLED 2026-09-30] 关机功能已被管理员停用（防止远程控制再次误触发重启导致服务中断）
+// 如需恢复：使用 C:\远程控制.bak-20260930 中的原版，或取消下方注释
 async function doShutdown(reason) {
-  log('执行关机: ' + (reason || ''), 'WARN');
-  spawn('shutdown', ['/s', '/t', '10', '/c', '远程控制: ' + (reason || '关机')], { windowsHide: true, detached: true }).unref();
-  return { ok: true, message: '关机指令已执行 (10秒后关机)' };
+  log('关机功能已停用 (DISABLED 2026-09-30)，忽略请求: ' + (reason || ''), 'WARN');
+  // spawn('shutdown', ['/s', '/t', '10', '/c', 'Chametrol: ' + (reason || '关机')], { windowsHide: true, detached: true }).unref();
+  return { ok: false, disabled: true, message: '关机功能已被管理员停用' };
 }
+// [DISABLED 2026-09-30] 重启功能已被管理员停用（8/25 服务全断的真凶）
 async function doReboot(reason) {
-  log('执行重启: ' + (reason || ''), 'WARN');
-  spawn('shutdown', ['/r', '/t', '10', '/c', '远程控制: ' + (reason || '重启')], { windowsHide: true, detached: true }).unref();
-  return { ok: true, message: '重启指令已执行 (10秒后重启)' };
+  log('重启功能已停用 (DISABLED 2026-09-30)，忽略请求: ' + (reason || ''), 'WARN');
+  // spawn('shutdown', ['/r', '/t', '10', '/c', 'Chametrol: ' + (reason || '重启')], { windowsHide: true, detached: true }).unref();
+  return { ok: false, disabled: true, message: '重启功能已被管理员停用' };
 }
 
 // ---------- 授权 ----------
@@ -184,14 +191,25 @@ function handleMessage(ws, msgText, serial) {
     case 'process.kill':
       killProcess(msg.pid).then(r => reply({ type: 'process.kill', pid: msg.pid, ...r }));
       break;
+    // [DISABLED 2026-09-30] 重启指令已停用：不再执行，仅回执“功能已停用”
     case 'reboot':
-      doReboot(msg.reason).then(r => reply({ type: 'reboot', ...r }));
+      log('收到 reboot 指令，但重启功能已停用 (DISABLED 2026-09-30)', 'WARN');
+      reply({ type: 'reboot', ok: false, disabled: true, message: '重启功能已被管理员停用' });
       break;
+    // [DISABLED 2026-09-30] 关机指令已停用：不再执行，仅回执“功能已停用”
     case 'shutdown':
-      doShutdown(msg.reason).then(r => reply({ type: 'shutdown', ...r }));
+      log('收到 shutdown 指令，但关机功能已停用 (DISABLED 2026-09-30)', 'WARN');
+      reply({ type: 'shutdown', ok: false, disabled: true, message: '关机功能已被管理员停用' });
       break;
     case 'status':
-      reply({ type: 'status', ok: true, server: 'Windows Remote Control v2.0', device: serial, time: ts() });
+      reply({
+        type: 'status', ok: true, server: 'Chametrol Server v' + SERVER_VERSION,
+        version: SERVER_VERSION,
+        features: ['process.list', 'process.kill', 'system.info', 'file.list',
+                   'file.preview', 'screen.start', 'screen.stop', 'push.*',
+                   'power.disabled'],
+        power: POWER_ENABLED, device: serial, time: ts()
+      });
       break;
     // ---------- v2.0 推送/监控 指令 ----------
     case 'push.setConfig': {
@@ -242,12 +260,23 @@ if (aa[0] === '--approve' && aa[1]) { approveDevice(aa[1], {}); process.exit(0);
 if (aa[0] === '--reject' && aa[1]) { rejectDevice(aa[1]); process.exit(0); }
 
 // ---------- 启动 ----------
-log('远程控制服务端 v2.0 启动，端口 ' + PORT);
+log('Chametrol 服务端 v' + SERVER_VERSION + ' 启动，端口 ' + PORT + ' (power=' + (POWER_ENABLED ? 'enabled' : 'disabled') + ')');
 log('白名单设备: ' + (Object.keys(wl.devices).length || 0) + ' 台', 'INFO');
 startStdin();
 
-const wss = new WebSocket.Server({ port: PORT });
-wss.on('listening', () => log('WebSocket 监听 0.0.0.0:' + PORT));
+let wss;
+if (TLS_CERT && TLS_KEY && fs.existsSync(TLS_CERT) && fs.existsSync(TLS_KEY)) {
+  const https = require('https');
+  const httpsServer = https.createServer({
+    cert: fs.readFileSync(TLS_CERT),
+    key: fs.readFileSync(TLS_KEY)
+  });
+  wss = new WebSocket.Server({ server: httpsServer });
+  httpsServer.listen(PORT, HOST, () => log('WSS (TLS) 监听 ' + HOST + ':' + PORT));
+} else {
+  wss = new WebSocket.Server({ port: PORT, host: HOST });
+  wss.on('listening', () => log('WebSocket 监听 ' + HOST + ':' + PORT));
+}
 wss.on('connection', (ws, req) => {
   const remote = req.socket.remoteAddress + ':' + req.socket.remotePort;
   log('收到连接: ' + remote);

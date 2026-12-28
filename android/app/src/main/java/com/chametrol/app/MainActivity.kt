@@ -1,4 +1,4 @@
-package com.remotecontrol.app
+package com.chametrol.app
 
 import android.Manifest
 import android.content.SharedPreferences
@@ -17,7 +17,7 @@ import androidx.lifecycle.lifecycleScope
 import androidx.recyclerview.widget.LinearLayoutManager
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.google.android.material.snackbar.Snackbar
-import com.remotecontrol.app.databinding.ActivityMainBinding
+import com.chametrol.app.databinding.ActivityMainBinding
 import kotlinx.coroutines.launch
 import org.json.JSONArray
 import org.json.JSONObject
@@ -26,7 +26,7 @@ class MainActivity : AppCompatActivity(), WsClient.Listener {
 
     private lateinit var binding: ActivityMainBinding
     private lateinit var prefs: SharedPreferences
-    private val ws = RemoteControlApp.ws
+    private val ws = ChametrolApp.ws
 
     private val processAdapter = ProcessAdapter { pid ->
         confirmKill(pid)
@@ -38,7 +38,7 @@ class MainActivity : AppCompatActivity(), WsClient.Listener {
         binding = ActivityMainBinding.inflate(layoutInflater)
         setContentView(binding.root)
 
-        prefs = getSharedPreferences("rc_settings", MODE_PRIVATE)
+        prefs = getSharedPreferences("chametrol_settings", MODE_PRIVATE)
         ws.listener = this
 
         // v2.0: 恢复服务器地址 (受"记住服务器"开关控制)
@@ -241,6 +241,7 @@ class MainActivity : AppCompatActivity(), WsClient.Listener {
             binding.tvStatus.text = when (status) {
                 "connected" -> "● 已连接"
                 "connecting" -> "◌ 连接中…"
+                "reconnecting" -> "↻ 断线重连: $detail"
                 "disconnected" -> "○ 未连接"
                 "pending_auth" -> "◌ 待授权: $detail"
                 "rejected" -> "✕ 被拒绝: $detail"

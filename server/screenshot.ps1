@@ -1,4 +1,4 @@
-﻿# 远程控制 - 截图工具 (UTF-8 BOM)
+﻿# Chametrol - 截图工具 (UTF-8 BOM)
 # 常驻循环截图: 每次读取 stdin 空白行 -> 截全屏 -> 输出 JPEG base64 到 stdout
 # 由 Node 端 spawn 驱动, 通过 stdin 触发, 避免每次启动 PowerShell 的开销
 $ErrorActionPreference = 'SilentlyContinue'

@@ -1,6 +1,6 @@
 {
-  "name": "remote_control",
-  "version": "1.0.0",
+  "name": "chametrol-server",
+  "version": "2.1.0",
   "description": "",
   "main": "_probe_ws.js",
   "scripts": {

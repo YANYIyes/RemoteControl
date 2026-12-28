@@ -12,5 +12,5 @@ dependencyResolutionManagement {
         mavenCentral()
     }
 }
-rootProject.name = "RemoteControl"
+rootProject.name = "Chametrol"
 include(":app")

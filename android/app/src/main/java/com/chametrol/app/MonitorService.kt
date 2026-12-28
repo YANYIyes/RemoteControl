@@ -1,4 +1,4 @@
-package com.remotecontrol.app
+package com.chametrol.app
 
 import android.app.Notification
 import android.app.NotificationChannel
@@ -31,8 +31,8 @@ class MonitorService : Service() {
         const val CHANNEL_FOREGROUND = "rc_foreground"
         const val CHANNEL_ALERT = "rc_alert"
         const val NOTIF_FOREGROUND_ID = 1001
-        const val ACTION_STOP = "com.remotecontrol.app.STOP_BACKGROUND"
-        const val PREFS = "rc_settings"
+        const val ACTION_STOP = "com.chametrol.app.STOP_BACKGROUND"
+        const val PREFS = "chametrol_settings"
 
         @Volatile var running = false
             private set
@@ -56,8 +56,8 @@ class MonitorService : Service() {
         super.onCreate()
         Log.d(TAG, "onCreate")
         createChannels()
-        RemoteControlApp.ws.pushListener = null
-        RemoteControlApp.ws.pushListener = pushListener // 注册推送监听
+        ChametrolApp.ws.pushListener = null
+        ChametrolApp.ws.pushListener = pushListener // 注册推送监听
         startForegroundCompat()
     }
 
@@ -77,8 +77,8 @@ class MonitorService : Service() {
         super.onDestroy()
         Log.d(TAG, "onDestroy")
         running = false
-        if (RemoteControlApp.ws.pushListener === pushListener) {
-            RemoteControlApp.ws.pushListener = null
+        if (ChametrolApp.ws.pushListener === pushListener) {
+            ChametrolApp.ws.pushListener = null
         }
         scope.cancel()
     }

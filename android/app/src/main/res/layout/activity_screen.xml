@@ -28,6 +28,15 @@
             android:layout_height="wrap_content"
             android:text="开始实时观看"
             android:backgroundTint="#FF1976D2" />
+
+        <!-- v2.1: 帧率选择 -->
+        <Button
+            android:id="@+id/btnScreenFps"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="6dp"
+            android:text="帧率"
+            android:backgroundTint="#FF455A64" />
     </LinearLayout>
 
     <!-- 屏幕画面 (尺寸自适应保持比例) -->

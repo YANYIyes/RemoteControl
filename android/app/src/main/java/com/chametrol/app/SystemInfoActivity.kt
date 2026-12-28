@@ -1,4 +1,4 @@
-package com.remotecontrol.app
+package com.chametrol.app
 
 import android.os.Bundle
 import android.widget.Button
@@ -17,7 +17,7 @@ import java.util.Locale
 class SystemInfoActivity : AppCompatActivity() {
 
     private lateinit var tvInfo: TextView
-    private val ws = RemoteControlApp.ws
+    private val ws = ChametrolApp.ws
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)

@@ -1,4 +1,4 @@
-# RemoteControl — Control Your Windows PC from Your Android Phone
+# Chametrol — Control Your Windows PC from Your Android Phone
 
 > A lightweight **Android → Windows** remote control: your phone is the controller, a zero-dependency Node.js server runs on Windows. Connect over a secure **WebSocket long connection** — no desktop program, no extra runtime (just Node).
 
@@ -18,7 +18,7 @@
 | 🔄 **Keep-alive** | Auto-reconnect (5s) + heartbeat (15s), survives rotation/page switches |
 | 🔐 **Device Auth** | Unauthorized devices rejected; new device → admin approves via terminal |
 | 🔔 **Push Alerts** *(v2.0)* | CPU spike alert, process-gone alert, scheduled-shutdown reminder — pushed straight to your phone notification |
-| ⏰ **Scheduled Shutdown** *(v2.0)* | Set a daily auto-shutdown time from the app |
+| ⏰ **Scheduled Shutdown** *(v2.0; disabled by default in v2.1)* | Set a daily auto-shutdown time from the app (power actions disabled unless RC_ENABLE_POWER=1) |
 | 🎨 **Theme Colors** *(v2.0)* | 5 color themes (blue/purple/green/orange/night) switched in-app |
 | ⚙️ **Settings Screen** *(v2.0)* | Toggle notification permission, background persistence, per-alert switches, remember server address |
 | 🔋 **Background Persistence** *(v2.0)* | Foreground service keeps the app alive & connected in background (toggleable) |
@@ -84,7 +84,7 @@ The script auto-checks Node, installs deps, generates an empty `whitelist.json`,
 
 ---
 
-## 📱 Android App (v2.0)
+## 📱 Android App (v2.1)
 
 - **Settings screen** (⚙ top-right): theme colors, remember-server toggle, notification permission, background service, alert switches (master / CPU / process).
 - **Scheduled shutdown**: power card → "Scheduled Shutdown" → pick a daily time (`HH:MM`) or cancel.

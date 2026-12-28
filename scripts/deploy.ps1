@@ -1,5 +1,5 @@
 ﻿# ============================================================================
-#  远程控制服务端 - 一键部署脚本 (Windows)  [v2.0 无 QQ 依赖]
+#  Chametrol 服务端 - 一键部署脚本 (Windows) [v2.1]
 #  用法:
 #    .\deploy.ps1                     # 默认: 端口8899, 后台运行
 #    .\deploy.ps1 -Port 9000          # 指定端口
@@ -26,13 +26,13 @@ function Err($m)   { Color 'Red'     "[错误] $m" }
 
 # ---------- 0. 卸载模式 ----------
 if ($Uninstall) {
-    $svc = Get-Service -Name 'RemoteControlSrv' -ErrorAction SilentlyContinue
+    $svc = Get-Service -Name 'ChametrolSrv' -ErrorAction SilentlyContinue
     if ($svc) {
-        & nssm stop RemoteControlSrv 2>$null | Out-Null
-        & nssm remove RemoteControlSrv confirm 2>$null | Out-Null
-        Ok '已停止并卸载服务 RemoteControlSrv'
+        & nssm stop ChametrolSrv 2>$null | Out-Null
+        & nssm remove ChametrolSrv confirm 2>$null | Out-Null
+        Ok '已停止并卸载服务 ChametrolSrv'
     } else {
-        Warn '未找到服务 RemoteControlSrv'
+        Warn '未找到服务 ChametrolSrv'
     }
     # 停止当前 node 服务端
     Get-CimInstance Win32_Process -Filter "Name='node.exe'" |
@@ -87,11 +87,11 @@ if ($Service -eq 'on') {
     }
     $nodeExe = (Get-Command node).Source
     $args = Join-Path $ServerDir 'server\control_server.js'
-    & nssm install RemoteControlSrv $nodeExe $args | Out-Null
-    & nssm set RemoteControlSrv AppDirectory (Join-Path $ServerDir 'server') | Out-Null
-    & nssm set RemoteControlSrv AppEnvironment "RC_PORT=$Port" | Out-Null
-    & nssm start RemoteControlSrv | Out-Null
-    Ok "服务 RemoteControlSrv 已注册并启动 (端口 $Port)"
+    & nssm install ChametrolSrv $nodeExe $args | Out-Null
+    & nssm set ChametrolSrv AppDirectory (Join-Path $ServerDir 'server') | Out-Null
+    & nssm set ChametrolSrv AppEnvironment "RC_PORT=$Port" | Out-Null
+    & nssm start ChametrolSrv | Out-Null
+    Ok "服务 ChametrolSrv 已注册并启动 (端口 $Port)"
 } else {
     # 后台运行 (hidden, 输出到日志)
     $nodeExe = (Get-Command node).Source

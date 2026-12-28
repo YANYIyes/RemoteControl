@@ -1,4 +1,4 @@
-package com.remotecontrol.app
+package com.chametrol.app
 
 import android.Manifest
 import android.content.pm.PackageManager
@@ -10,7 +10,7 @@ import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.lifecycleScope
 import com.google.android.material.switchmaterial.SwitchMaterial
-import com.remotecontrol.app.databinding.ActivitySettingsBinding
+import com.chametrol.app.databinding.ActivitySettingsBinding
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -49,11 +49,11 @@ class SettingsActivity : AppCompatActivity() {
     fun selectTheme() {
         val theme = prefs.getString("theme", "blue")
         val id = when (theme) {
-            "purple" -> R.style.Theme_RemoteControl_Purple
-            "green" -> R.style.Theme_RemoteControl_Green
-            "orange" -> R.style.Theme_RemoteControl_Orange
-            "night" -> R.style.Theme_RemoteControl_Night
-            else -> R.style.Theme_RemoteControl
+            "purple" -> R.style.Theme_Chametrol_Purple
+            "green" -> R.style.Theme_Chametrol_Green
+            "orange" -> R.style.Theme_Chametrol_Orange
+            "night" -> R.style.Theme_Chametrol_Night
+            else -> R.style.Theme_Chametrol
         }
         setTheme(id)
     }
@@ -118,10 +118,10 @@ class SettingsActivity : AppCompatActivity() {
         binding.swBackground.setOnCheckedChangeListener { _, checked ->
             prefs.edit().putBoolean("background_enabled", checked).apply()
             if (checked) {
-                (application as RemoteControlApp).startMonitorService()
+                (application as ChametrolApp).startMonitorService()
                 Toast.makeText(this, "后台常驻已开启", Toast.LENGTH_SHORT).show()
             } else {
-                (application as RemoteControlApp).stopMonitorService()
+                (application as ChametrolApp).stopMonitorService()
                 Toast.makeText(this, "后台常驻已关闭", Toast.LENGTH_SHORT).show()
             }
         }
@@ -157,10 +157,10 @@ class SettingsActivity : AppCompatActivity() {
             put("cpuThreshold", 90)
             put("monitored", org.json.JSONArray())
         }
-        if (RemoteControlApp.ws.connected) {
+        if (ChametrolApp.ws.connected) {
             // 协程异步下发 (不阻塞 UI)
             lifecycleScope.launch(Dispatchers.IO) {
-                try { RemoteControlApp.ws.request("push.setConfig", JSONObject().put("config", cfg)) } catch (_: Exception) {}
+                try { ChametrolApp.ws.request("push.setConfig", JSONObject().put("config", cfg)) } catch (_: Exception) {}
             }
         }
     }

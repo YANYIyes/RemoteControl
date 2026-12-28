@@ -1,9 +1,10 @@
-// 远程控制 - 扩展功能模块: 系统信息 / 文件浏览 / 实时屏幕截图
+// Chametrol - 扩展功能模块: 系统信息 / 文件浏览 / 实时屏幕截图
 // 由 control_server.js 挂接 (require + 注册 handleFeatures)
 'use strict';
 const { spawn, exec } = require('child_process');
 const fs = require('fs');
 const path = require('path');
+const { sysinfoScript } = require('./rc_upgrade.js');
 const ROOT = __dirname;
 
 // ---------- 通用: 跑命令 ----------
@@ -17,18 +18,30 @@ function run(cmd) {
 
 // ---------- 系统信息 ----------
 async function systemInfo() {
-  // 用独立 .ps1 文件采集 (避免内联 PowerShell 的引号/$ 转义地狱)
-  const r = await run('powershell -NoProfile -ExecutionPolicy Bypass -File "' + path.join(ROOT, 'sysinfo.ps1') + '"');
-  if (r.code !== 0) return { error: r.stderr || '获取系统信息失败' };
+  // v2.1: 优先 sysinfo_fast.ps1（WMI 轻量），字段不完整则回退 sysinfo.ps1
+  const tryScript = async (sc) => {
+    if (!fs.existsSync(sc)) return null;
+    const r = await run('powershell -NoProfile -ExecutionPolicy Bypass -File "' + sc + '"');
+    if (r.code !== 0) return null;
+    try {
+      const start = r.stdout.indexOf('{');
+      const j = JSON.parse(r.stdout.slice(start).trim());
+      // fast 版若缺关键字段（hostName/cpuName/totalMem）视为不完整
+      if (!j.hostName || !j.cpuName || !j.totalMem) return null;
+      return j;
+    } catch (e) { return null; }
+  };
+  let j = await tryScript(sysinfoScript());
+  if (!j) j = await tryScript(path.join(ROOT, 'sysinfo.ps1'));
+  if (!j) return { error: '获取系统信息失败' };
   try {
-    const start = r.stdout.indexOf('{');
-    const j = JSON.parse(r.stdout.slice(start).trim());
     return {
       ok: true,
       osName: j.osName, hostName: j.hostName, cpuName: j.cpuName,
       cpuLoad: j.cpuLoad, totalMem: j.totalMem, freeMem: j.freeMem,
+      upDays: j.upDays, upHours: j.upHours, upMins: j.upMins,
       upTime: { days: j.upDays, hours: j.upHours, mins: j.upMins },
-      disks: (j.disks || []).map(d => ({ drive: d.Drive, total: d.Total, free: d.Free }))
+      disks: (j.disks || []).map(d => ({ Drive: d.Drive, Total: d.Total, Free: d.Free }))
     };
   } catch (e) { return { error: '解析系统信息失败' }; }
 }
@@ -60,6 +73,40 @@ async function fileList(dirPath) {
   } catch (e) { return { error: '读取目录失败: ' + e.message }; }
 }
 
+// ---------- 文件内容预览 (v2.1) ----------
+// 仅支持文本/图片只读预览，单文件上限 512KB，最多读 128KB 文本
+const PREVIEW_MAX_BYTES = 512 * 1024;
+const PREVIEW_TEXT_BYTES = 128 * 1024;
+function filePreview(filePath) {
+  if (!filePath) return { error: '缺少路径' };
+  let resolved;
+  try { resolved = path.resolve(filePath); } catch (e) { return { error: '非法路径' }; }
+  let st;
+  try { st = fs.statSync(resolved); } catch (e) { return { error: '无法访问: ' + resolved }; }
+  if (!st.isFile()) return { error: '不是文件: ' + resolved };
+  if (st.size > PREVIEW_MAX_BYTES) {
+    return { error: '文件过大 (' + st.size + ' 字节)，仅支持 ' + PREVIEW_MAX_BYTES + ' 字节以内预览' };
+  }
+  const ext = path.extname(resolved).toLowerCase();
+  const imageExts = ['.png', '.jpg', '.jpeg', '.gif', '.webp', '.bmp'];
+  try {
+    const buf = fs.readFileSync(resolved);
+    if (imageExts.includes(ext)) {
+      const mime = ext === '.png' ? 'image/png' : (ext === '.gif' ? 'image/gif'
+        : (ext === '.webp' ? 'image/webp' : (ext === '.bmp' ? 'image/bmp' : 'image/jpeg')));
+      return { ok: true, path: resolved, size: st.size, kind: 'image', mime, dataBase64: buf.toString('base64') };
+    }
+    // 文本：截断到 128KB，丢弃无效 UTF-8
+    const text = buf.slice(0, PREVIEW_TEXT_BYTES).toString('utf8').replace(/\uFFFD/g, '');
+    return {
+      ok: true, path: resolved, size: st.size, kind: 'text', mime: 'text/plain',
+      text, truncated: st.size > PREVIEW_TEXT_BYTES
+    };
+  } catch (e) {
+    return { error: '读取失败: ' + e.message };
+  }
+}
+
 // ---------- 实时屏幕截图 ----------
 // 常驻截图进程(懒启动), stdin 空行触发, stdout 收 base64
 let shotProc = null;
@@ -72,14 +119,28 @@ function ensureShotProc(log) {
   // v2.x: 用 DXGI 高速截图 (screenshot_fast.py: 硬件捕获+并行编码+帧去重), 替代慢的 PowerShell GDI
   const script = fs.existsSync(path.join(ROOT, 'screenshot_fast.py')) ? path.join(ROOT, 'screenshot_fast.py') : path.join(ROOT, 'screenshot.ps1');
   const procPath = script.endsWith('.py');
-  shotProc = spawn(procPath ? 'python' : 'powershell', procPath
+  // v2.1: LocalSystem 服务会话里 PATH 的 python 可能是 WindowsApps 别名（启动失败），优先用真实 exe
+  let pythonBin = 'python';
+  if (procPath) {
+    const cands = ['C:/Python312/python.exe', 'C:/Python311/python.exe', 'C:/Python310/python.exe'];
+    for (const c of cands) { if (fs.existsSync(c)) { pythonBin = c; break; } }
+  }
+  shotProc = spawn(procPath ? pythonBin : 'powershell', procPath
       ? ['-u', script]
       : ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', script], {
     windowsHide: true, stdio: ['pipe', 'pipe', 'inherit']
   });
   shotProc.stdin.on('error', () => {});
+  // v2.1: 关键修复 —— 必须监听 error，否则 spawn 失败（ENOENT 等）会变成未捕获异常，
+  //       直接打挂整个 control_server 进程（LocalSystem 服务会话里 python 别名不可用就会命中）
+  shotProc.on('error', (e) => {
+    if (log) log('截图进程启动失败: ' + e.message, 'ERROR');
+    shotProc = null;
+    viewers.forEach((v, s) => { clearInterval(v.timer); viewers.delete(s); });
+  });
   shotProc.on('close', (code) => {
     if (log) log('截图进程退出: ' + code, 'WARN');
+    shotProc = null;
     // 所有观看者终止
     viewers.forEach((v, s) => { clearInterval(v.timer); viewers.delete(s); });
   });
@@ -152,6 +213,11 @@ async function handleFeatures(msg, ws, serial, reply, log) {
     case 'file.list': {
       const r = await fileList(msg.path);
       reply(Object.assign({ type: 'file.list' }, r));
+      return true;
+    }
+    case 'file.preview': {
+      const r = filePreview(msg.path);
+      reply(Object.assign({ type: 'file.preview' }, r));
       return true;
     }
     case 'screen.start': {

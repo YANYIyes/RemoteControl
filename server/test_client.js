@@ -27,8 +27,9 @@ ws.on('message', (d) => {
       else if (action === '--status') send({ type: 'status' });
       else if (action === '--search') send({ type: 'process.list', search: arg2 || 'node' });
       else if (action === '--kill') send({ type: 'process.kill', pid: parseInt(arg2) });
-      else if (action === '--shutdown') send({ type: 'shutdown' });
-      else if (action === '--reboot') send({ type: 'reboot' });
+      // [DISABLED 2026-09-30] shutdown / reboot 测试入口已停用（服务端亦已拒执行）
+      else if (action === '--shutdown') { console.log('>>> 关机功能已被管理员停用 (DISABLED 2026-09-30)'); ws.close(); }
+      else if (action === '--reboot') { console.log('>>> 重启功能已被管理员停用 (DISABLED 2026-09-30)'); ws.close(); }
       else { console.log('未知操作'); ws.close(); }
     } else if (m.pending) {
       console.log('>>> 设备未授权，等待服务端授权...（服务端QQ/终端已收到通知）');
