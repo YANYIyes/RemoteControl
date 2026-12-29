@@ -12,9 +12,16 @@
 - 实测服务端 / APK 文件：`Chametrol-v2.1-release.apk`
 - 共享首选项：`rc_settings` → `chametrol_settings`
 
+### 电源操作彻底封堵 (2026-12-29)
+- 管理员要求「电源相关都封了」：**不再有任何可执行 shutdown/reboot 的路径**
+- 删除 `RC_ENABLE_POWER` 开关（`rc_upgrade.js` 里 `POWER_ENABLED = false` 常量）
+- `rc_push.js`：`tickSchedules` 到点只发通知、绝不 spawn；`addSchedule` 直接回 `disabled`；删除原设定逻辑与 `spawn` 导入
+- `control_server.js`：连注释掉的 `spawn('shutdown'...)` 也删除，`doShutdown`/`doReboot` 只回 disabled
+- Android：关机/重启/定时关机按钮 `enabled=false` + 标题「电源操作（已停用）」，点击仅 Toast；删除 `confirmSystem`/`showScheduleDialog`/`pickScheduleTime`
+
 ### 服务端 v2.1
 - `status` 指令返回 `version` / `features` / `power` 能力位（供 App 判断）
-- **电源安全**：定时关机调度默认**不再执行** `shutdown`，只有 `RC_ENABLE_POWER=1` 时才执行（与 2026-09-30 的关机/重启停用保持一致，堵住绕过路径）
+- **电源安全**：定时关机调度默认**不再执行** `shutdown`（2026-12-29 起完全无开关）
 - 系统信息采集优先用轻量 `sysinfo_fast.ps1`，失败自动回退 `sysinfo.ps1`
 - 新增 `file.preview`：只读预览文本（≤128KB，截断标记）与图片（≤512KB，Base64）
 - 可选 TLS：设置 `RC_TLS_CERT` + `RC_TLS_KEY` 后用 `wss://` 直连；`RC_HOST` 可绑定地址

@@ -6,7 +6,6 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
-import android.text.InputType
 import android.view.View
 import android.widget.*
 import androidx.activity.result.contract.ActivityResultContracts
@@ -89,14 +88,15 @@ class MainActivity : AppCompatActivity(), WsClient.Listener {
             prefs.edit().putString("server_url", url).apply()
             ws.connect(url)
         }
+        // [DISABLED 2026-12-29] 电源操作彻底封堵：按钮仅提示，不发任何请求
         binding.btnShutdown.setOnClickListener {
-            confirmSystem("确定要远程关闭电脑吗？") { ws.shutdown() }
+            showToast("关机功能已被管理员停用")
         }
         binding.btnReboot.setOnClickListener {
-            confirmSystem("确定要远程重启电脑吗？") { ws.reboot() }
+            showToast("重启功能已被管理员停用")
         }
-        // v2.0: 定时关机
-        binding.btnSchedule.setOnClickListener { showScheduleDialog() }
+        // [DISABLED 2026-12-29] 定时关机已封堵
+        binding.btnSchedule.setOnClickListener { showToast("定时关机功能已被管理员停用") }
         binding.btnRefresh.setOnClickListener { loadProcesses(binding.etSearch.text.toString().trim()) }
         binding.btnSystemInfo.setOnClickListener { startActivity(Intent(this, SystemInfoActivity::class.java)) }
         binding.btnFiles.setOnClickListener { startActivity(Intent(this, FileBrowserActivity::class.java)) }
@@ -113,67 +113,6 @@ class MainActivity : AppCompatActivity(), WsClient.Listener {
             ) != PackageManager.PERMISSION_GRANTED) {
             notifPerm.launch(Manifest.permission.POST_NOTIFICATIONS)
         }
-    }
-
-    private fun confirmSystem(msg: String, action: suspend () -> JSONObject) {
-        MaterialAlertDialogBuilder(this)
-            .setTitle("确认操作")
-            .setMessage(msg)
-            .setPositiveButton("确认") { _, _ ->
-                lifecycleScope.launch {
-                    try {
-                        val r = action()
-                        handleResult(r)
-                    } catch (e: Exception) {
-                        showToast(e.message ?: "操作失败")
-                    }
-                }
-            }
-            .setNegativeButton("取消", null)
-            .show()
-    }
-
-    // v2.0: 定时关机对话框 (HH:MM 每天) + 取消
-    private fun showScheduleDialog() {
-        val items = arrayOf("设定每天定时关机", "取消定时关机")
-        MaterialAlertDialogBuilder(this)
-            .setTitle(getString(R.string.schedule_dialog_title))
-            .setItems(items) { _, which ->
-                when (which) {
-                    0 -> pickScheduleTime()
-                    1 -> lifecycleScope.launch {
-                        try {
-                            val r = ws.cancelSchedule()
-                            showToast(if (r.optBoolean("ok", false)) "已取消定时关机" else (r.optString("error", "取消失败")))
-                        } catch (e: Exception) { showToast(e.message ?: "取消失败") }
-                    }
-                }
-            }
-            .setNegativeButton(getString(R.string.btn_cancel), null)
-            .show()
-    }
-
-    // 时间输入 (HH:MM 每天) → 设定定时关机
-    private fun pickScheduleTime() {
-        val et = EditText(this).apply {
-            hint = "如 23:00 (每天)"
-            inputType = InputType.TYPE_CLASS_TEXT
-        }
-        MaterialAlertDialogBuilder(this)
-            .setTitle(getString(R.string.schedule_daily))
-            .setView(et)
-            .setPositiveButton(getString(R.string.schedule_set)) { _, _ ->
-                val time = et.text.toString().trim()
-                if (time.isEmpty()) { showToast("请输入时间"); return@setPositiveButton }
-                lifecycleScope.launch {
-                    try {
-                        val r = ws.addSchedule(time)
-                        showToast(if (r.optBoolean("ok", false)) r.optString("message", "已设定") else (r.optString("error", "设定失败")))
-                    } catch (e: Exception) { showToast(e.message ?: "设定失败") }
-                }
-            }
-            .setNegativeButton(getString(R.string.btn_cancel), null)
-            .show()
     }
 
     private fun confirmKill(pid: Int) {

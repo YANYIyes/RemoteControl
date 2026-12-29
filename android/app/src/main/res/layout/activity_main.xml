@@ -124,7 +124,7 @@
                     <TextView
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:text="电源操作"
+                        android:text="电源操作（已停用）"
                         android:textColor="#FF3D5AFE"
                         android:textSize="18sp"
                         android:textStyle="bold" />
@@ -140,6 +140,7 @@
                             android:layout_width="0dp"
                             android:layout_height="wrap_content"
                             android:layout_weight="1"
+                            android:enabled="false"
                             android:backgroundTint="#FFD32F2F"
                             android:text="@string/btn_shutdown"
                             app:cornerRadius="10dp" />
@@ -153,17 +154,19 @@
                             android:layout_width="0dp"
                             android:layout_height="wrap_content"
                             android:layout_weight="1"
+                            android:enabled="false"
                             android:backgroundTint="#FF1976D2"
                             android:text="@string/btn_reboot"
                             app:cornerRadius="10dp" />
                     </LinearLayout>
 
-                    <!-- v2.0: 定时关机 -->
+                    <!-- v2.0: 定时关机（2026-12-29 已停用） -->
                     <Button
                         android:id="@+id/btnSchedule"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:layout_marginTop="8dp"
+                        android:enabled="false"
                         android:backgroundTint="#FF5E35B1"
                         android:text="@string/action_schedule_shutdown"
                         app:cornerRadius="10dp" />

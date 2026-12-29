@@ -13,7 +13,7 @@
  * 部署：本机运行 node control_server.js
  */
 const WebSocket = require('ws');
-const { exec, spawn } = require('child_process');
+const { exec } = require('child_process');
 const fs = require('fs');
 const path = require('path');
 const { SERVER_VERSION, POWER_ENABLED, sysinfoScript } = require('./rc_upgrade.js');
@@ -106,17 +106,15 @@ async function killProcess(pid) {
   if (r.code === 0) return { ok: true };
   return { error: '未能终止进程 PID=' + pid + ' (可能不存在或无权限)' };
 }
-// [DISABLED 2026-09-30] 关机功能已被管理员停用（防止远程控制再次误触发重启导致服务中断）
-// 如需恢复：使用 C:\远程控制.bak-20260930 中的原版，或取消下方注释
+// [DISABLED 2026-09-30 / 2026-12-29 彻底封堵] 关机功能已被管理员停用
+// 代码路径已彻底移除：不再保留任何可执行 shutdown 的调用（连注释掉的 spawn 也删了，防止有人取消注释）
 async function doShutdown(reason) {
-  log('关机功能已停用 (DISABLED 2026-09-30)，忽略请求: ' + (reason || ''), 'WARN');
-  // spawn('shutdown', ['/s', '/t', '10', '/c', 'Chametrol: ' + (reason || '关机')], { windowsHide: true, detached: true }).unref();
+  log('收到 shutdown 请求，但关机功能已彻底封堵: ' + (reason || ''), 'WARN');
   return { ok: false, disabled: true, message: '关机功能已被管理员停用' };
 }
-// [DISABLED 2026-09-30] 重启功能已被管理员停用（8/25 服务全断的真凶）
+// [DISABLED 2026-09-30 / 2026-12-29 彻底封堵] 重启功能已被管理员停用（8/25 服务全断的真凶）
 async function doReboot(reason) {
-  log('重启功能已停用 (DISABLED 2026-09-30)，忽略请求: ' + (reason || ''), 'WARN');
-  // spawn('shutdown', ['/r', '/t', '10', '/c', 'Chametrol: ' + (reason || '重启')], { windowsHide: true, detached: true }).unref();
+  log('收到 reboot 请求，但重启功能已彻底封堵: ' + (reason || ''), 'WARN');
   return { ok: false, disabled: true, message: '重启功能已被管理员停用' };
 }
 
