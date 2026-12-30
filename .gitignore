@@ -29,3 +29,6 @@ Desktop.ini
 Thumbs.db
 Desktop.ini
 .DS_Store
+
+# local signing secrets
+android/keystore.properties

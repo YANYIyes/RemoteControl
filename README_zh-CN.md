@@ -90,6 +90,6 @@ cd scripts
 
 ---
 
-## 📄 许可证
+## 许可证
 
-GNU GPL v3（含附加非商用条款）— 见 [LICENSE](./LICENSE)。
+MIT - 见 [LICENSE](LICENSE)。
