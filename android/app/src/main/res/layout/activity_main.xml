@@ -230,6 +230,32 @@
                             android:backgroundTint="#FFD84315"
                             android:text="🖥 屏幕" />
                     </LinearLayout>
+
+                    <!-- v2.2: 监控 + 工具箱 -->
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="8dp"
+                        android:orientation="horizontal">
+
+                        <Button
+                            android:id="@+id/btnMonitor"
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_weight="1"
+                            android:backgroundTint="#FF2E7D32"
+                            android:text="📈 监控" />
+
+                        <Space android:layout_width="8dp" android:layout_height="1dp" />
+
+                        <Button
+                            android:id="@+id/btnTools"
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_weight="1"
+                            android:backgroundTint="#FF455A64"
+                            android:text="🧰 工具箱" />
+                    </LinearLayout>
                 </LinearLayout>
             </com.google.android.material.card.MaterialCardView>
 

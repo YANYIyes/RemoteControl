@@ -49,6 +49,18 @@
             android:exported="false"
             android:theme="@style/Theme.Chametrol" />
 
+        <!-- v2.2: 实时监控 -->
+        <activity
+            android:name=".MonitorActivity"
+            android:exported="false"
+            android:theme="@style/Theme.Chametrol" />
+
+        <!-- v2.2: 工具箱 (测速/剪贴板/文件传输/启动器) -->
+        <activity
+            android:name=".ToolsActivity"
+            android:exported="false"
+            android:theme="@style/Theme.Chametrol" />
+
         <activity
             android:name=".MainActivity"
             android:exported="true"

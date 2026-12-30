@@ -208,6 +208,11 @@ class WsClient(private val context: Context) {
                         }
                         return
                     }
+                    // v2.2: net.speedtest.result 无 seq 对应 -> 监听器
+                    if (ptype == "net.speedtest.result") {
+                        speedTestListener?.invoke(msg)
+                        return
+                    }
                     // 业务响应: 带 seq 则可精确匹配; 否则按 type 匹配
                     if (msg.has("seq")) {
                         val sKey = msg.optLong("seq").toString()
@@ -309,4 +314,62 @@ class WsClient(private val context: Context) {
         return request("push.stopSysInfo")
     }
     var sysInfoListener: ((JSONObject) -> Unit)? = null
+
+    // ========== v2.2: 监控/测速/剪贴板/文件传输/应用启动 ==========
+
+    /** 监控快照: CPU/内存/磁盘IO/网络IO/电池/Top进程/磁盘空间 */
+    suspend fun monitorStats(): JSONObject = request("monitor.stats")
+
+    /** 网络测速: 先收到 ack, 结果通过 speedTestListener 回调 (耗时较长) */
+    suspend fun speedTest(): JSONObject {
+        val ack = request("net.speedtest")
+        // 结果帧 type=net.speedtest.result 无原始 seq 对应关系 -> 等待监听器方式
+        return ack
+    }
+    var speedTestListener: ((JSONObject) -> Unit)? = null
+
+    /** 手机 → 电脑剪贴板 */
+    suspend fun setClipboard(text: String): JSONObject {
+        return request("clip.set", JSONObject().put("text", text))
+    }
+
+    /** 手机 → 电脑上传文件 (base64 分块, 50MB 上限) */
+    suspend fun uploadFile(name: String, bytes: ByteArray, chunkSize: Int = 512 * 1024): JSONObject {
+        val uploadId = "up-" + System.currentTimeMillis()
+        var last: JSONObject = JSONObject()
+        var offset = 0
+        var first = true
+        while (offset < bytes.size || first) {
+            val end = minOf(offset + chunkSize, bytes.size)
+            val chunk = bytes.copyOfRange(offset, end)
+            val params = JSONObject()
+                .put("uploadId", uploadId)
+                .put("data", android.util.Base64.encodeToString(chunk, android.util.Base64.NO_WRAP))
+            if (first) {
+                params.put("name", name)
+                params.put("total", bytes.size.toLong())
+                first = false
+            }
+            if (end >= bytes.size) params.put("done", true)
+            last = request("file.upload", params)
+            if (last.optBoolean("ok") != true && last.has("error")) throw Exception(last.optString("error"))
+            offset = end
+            if (end >= bytes.size) break
+        }
+        return last
+    }
+
+    /** 电脑 → 手机下载文件 (200MB 上限, 返回字节) */
+    suspend fun downloadFile(path: String): Pair<String, ByteArray> {
+        val r = request("file.download", JSONObject().put("path", path))
+        if (r.optBoolean("ok") != true) throw Exception(r.optString("error", "下载失败"))
+        val name = r.optString("name", "download.bin")
+        val data = android.util.Base64.decode(r.optString("dataBase64"), android.util.Base64.NO_WRAP)
+        return Pair(name, data)
+    }
+
+    /** 启动白名单内的应用 */
+    suspend fun launchApp(name: String): JSONObject {
+        return request("app.launch", JSONObject().put("name", name))
+    }
 }

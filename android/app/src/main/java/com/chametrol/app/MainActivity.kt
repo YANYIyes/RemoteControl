@@ -101,6 +101,9 @@ class MainActivity : AppCompatActivity(), WsClient.Listener {
         binding.btnSystemInfo.setOnClickListener { startActivity(Intent(this, SystemInfoActivity::class.java)) }
         binding.btnFiles.setOnClickListener { startActivity(Intent(this, FileBrowserActivity::class.java)) }
         binding.btnScreen.setOnClickListener { startActivity(Intent(this, ScreenActivity::class.java)) }
+        // v2.2: 监控 + 工具箱
+        binding.btnMonitor.setOnClickListener { startActivity(Intent(this, MonitorActivity::class.java)) }
+        binding.btnTools.setOnClickListener { startActivity(Intent(this, ToolsActivity::class.java)) }
         // v2.0: 设置入口
         binding.btnSettings.setOnClickListener { startActivity(Intent(this, SettingsActivity::class.java)) }
     }

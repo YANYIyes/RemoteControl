@@ -20,8 +20,8 @@ android {
         applicationId = "com.chametrol.app"
         minSdk = 26
         targetSdk = 36
-        versionCode = 5
-        versionName = "2.1.1"
+        versionCode = 6
+        versionName = "2.2.0"
     }
 
     signingConfigs {
@@ -70,4 +70,6 @@ dependencies {
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-core:1.8.1")
     // JSON
     implementation("org.json:json:20240303")
+    // v2.2: MPAndroidChart 实时曲线
+    implementation("com.github.PhilJay:MPAndroidChart:v3.1.0")
 }
