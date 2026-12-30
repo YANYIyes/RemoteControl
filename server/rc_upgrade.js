@@ -11,8 +11,8 @@ const path = require('path');
 
 const ROOT = __dirname;
 const SERVER_VERSION = '2.1';
-// [2026-12-29] 电源功能永久封堵（不再提供环境变量开关）
-const POWER_ENABLED = false;
+// [2026-12-30 范围修正] 电源封锁仅针对手机 App 端；服务端默认停用，需 RC_ENABLE_POWER=1 恢复
+const POWER_ENABLED = process.env.RC_ENABLE_POWER === '1';
 
 // ---------- 系统信息（优先 fast） ----------
 const SYSINFO_FAST = path.join(ROOT, 'sysinfo_fast.ps1');

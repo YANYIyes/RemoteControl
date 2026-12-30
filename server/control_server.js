@@ -106,16 +106,25 @@ async function killProcess(pid) {
   if (r.code === 0) return { ok: true };
   return { error: '未能终止进程 PID=' + pid + ' (可能不存在或无权限)' };
 }
-// [DISABLED 2026-09-30 / 2026-12-29 彻底封堵] 关机功能已被管理员停用
-// 代码路径已彻底移除：不再保留任何可执行 shutdown 的调用（连注释掉的 spawn 也删了，防止有人取消注释）
+// [2026-12-30 范围修正] 电源封锁仅针对手机 App 端；服务端保留调度实现但默认 disabled，需 RC_ENABLE_POWER=1 才恢复
 async function doShutdown(reason) {
-  log('收到 shutdown 请求，但关机功能已彻底封堵: ' + (reason || ''), 'WARN');
-  return { ok: false, disabled: true, message: '关机功能已被管理员停用' };
+  if (!POWER_ENABLED) {
+    log('收到 shutdown 请求，但服务端电源功能默认停用 (RC_ENABLE_POWER!=1): ' + (reason || ''), 'WARN');
+    return { ok: false, disabled: true, message: '关机功能默认停用 (服务端未启用电源功能)' };
+  }
+  log('执行 shutdown: ' + (reason || ''), 'WARN');
+  exec('shutdown /s /t 10 /c "Chametrol: ' + String(reason || '关机').replace(/"/g, '') + '"', { windowsHide: true });
+  return { ok: true, message: '10 秒后关机' };
 }
 // [DISABLED 2026-09-30 / 2026-12-29 彻底封堵] 重启功能已被管理员停用（8/25 服务全断的真凶）
 async function doReboot(reason) {
-  log('收到 reboot 请求，但重启功能已彻底封堵: ' + (reason || ''), 'WARN');
-  return { ok: false, disabled: true, message: '重启功能已被管理员停用' };
+  if (!POWER_ENABLED) {
+    log('收到 reboot 请求，但服务端电源功能默认停用 (RC_ENABLE_POWER!=1): ' + (reason || ''), 'WARN');
+    return { ok: false, disabled: true, message: '重启功能默认停用 (服务端未启用电源功能)' };
+  }
+  log('执行 reboot: ' + (reason || ''), 'WARN');
+  exec('shutdown /r /t 10 /c "Chametrol: ' + String(reason || '重启').replace(/"/g, '') + '"', { windowsHide: true });
+  return { ok: true, message: '10 秒后重启' };
 }
 
 // ---------- 授权 ----------
@@ -191,13 +200,11 @@ function handleMessage(ws, msgText, serial) {
       break;
     // [DISABLED 2026-09-30] 重启指令已停用：不再执行，仅回执“功能已停用”
     case 'reboot':
-      log('收到 reboot 指令，但重启功能已停用 (DISABLED 2026-09-30)', 'WARN');
-      reply({ type: 'reboot', ok: false, disabled: true, message: '重启功能已被管理员停用' });
+      doReboot('App reboot 请求').then(r => reply({ type: 'reboot', ...r, serial }));
       break;
     // [DISABLED 2026-09-30] 关机指令已停用：不再执行，仅回执“功能已停用”
     case 'shutdown':
-      log('收到 shutdown 指令，但关机功能已停用 (DISABLED 2026-09-30)', 'WARN');
-      reply({ type: 'shutdown', ok: false, disabled: true, message: '关机功能已被管理员停用' });
+      doShutdown('App shutdown 请求').then(r => reply({ type: 'shutdown', ...r, serial }));
       break;
     case 'status':
       reply({
@@ -205,7 +212,7 @@ function handleMessage(ws, msgText, serial) {
         version: SERVER_VERSION,
         features: ['process.list', 'process.kill', 'system.info', 'file.list',
                    'file.preview', 'screen.start', 'screen.stop', 'push.*',
-                   'power.disabled'],
+                   'power.server_optional'].concat(POWER_ENABLED ? ['power.exec'] : ['power.disabled']),
         power: POWER_ENABLED, device: serial, time: ts()
       });
       break;

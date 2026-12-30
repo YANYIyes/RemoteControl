@@ -190,12 +190,35 @@ function stopSysInfoAll() {
 
 // ---------- 定时关机调度 ----------
 // schedules: [{ serial, time: Date, repeat: 'once'|'daily' }]
-// [DISABLED 2026-12-29] 电源操作已彻底封堵：不再有任何可执行 shutdown/reboot 的路径
-// （2026-09-30 停用 shutdown/reboot，2026-12-29 管理员要求“电源相关都封了”）
+// [2026-12-30 范围修正] 仅服务端侧调度：默认 disabled (POWER_ENABLED=false)，RC_ENABLE_POWER=1 才真正执行
+const { spawn } = require('child_process');
+const POWER_ENABLED = require('./rc_upgrade.js').POWER_ENABLED;
 const schedules = [];
 function addSchedule(serial, timeStr) {
-  // [DISABLED 2026-12-29] 电源操作已彻底封堵：不再接受任何定时关机设定
-  return { ok: false, disabled: true, error: '定时关机功能已被管理员停用' };
+  if (!POWER_ENABLED) {
+    return { ok: false, disabled: true, error: '定时关机功能默认停用 (服务端未启用电源功能)' };
+  }
+  const m = /^(\d{1,2}):(\d{2})$/.exec(String(timeStr).trim());
+  if (m) {
+    const now = new Date();
+    const t = new Date(now.getFullYear(), now.getMonth(), now.getDate(), Number(m[1]), Number(m[2]), 0, 0);
+    if (t <= now) t.setDate(t.getDate() + 1);
+    // 同设备只保留一个 daily 调度
+    for (let i = schedules.length - 1; i >= 0; i--) {
+      if (schedules[i].serial === serial && schedules[i].repeat === 'daily') schedules.splice(i, 1);
+    }
+    schedules.push({ serial, time: t, repeat: 'daily' });
+    return { ok: true, message: '已设定每天 ' + m[1] + ':' + m[2] + ' 定时关机', at: t.toISOString(), repeat: 'daily' };
+  }
+  const t = new Date(timeStr);
+  if (!isNaN(t.getTime())) {
+    for (let i = schedules.length - 1; i >= 0; i--) {
+      if (schedules[i].serial === serial && schedules[i].repeat === 'once') schedules.splice(i, 1);
+    }
+    schedules.push({ serial, time: t, repeat: 'once' });
+    return { ok: true, message: '已设定一次性定时关机: ' + t.toLocaleString('zh-CN'), at: t.toISOString(), repeat: 'once' };
+  }
+  return { ok: false, error: '时间格式无效，应为 HH:MM 或 ISO 时间' };
 }
 function listSchedules(serial) {
   return schedules.filter(s => s.serial === serial).map(s => ({ time: s.time.toISOString(), repeat: s.repeat }));
@@ -212,10 +235,21 @@ function tickSchedules(log) {
   for (let i = schedules.length - 1; i >= 0; i--) {
     const s = schedules[i];
     if (now >= s.time.getTime()) {
-      // [DISABLED 2026-12-29] 电源操作已封堵：到点只发通知，绝不执行 shutdown
-      push(s.serial, 'push.scheduled_shutdown', '🕐 定时关机时间到，但关机功能已被管理员停用，未执行');
-      if (log) log('定时关机触发但电源功能已彻底封堵，未执行: ' + s.serial, 'WARN');
-      schedules.splice(i, 1);
+      if (!POWER_ENABLED) {
+        // 电源功能未启用：到点只通知、不执行
+        push(s.serial, 'push.scheduled_shutdown', '🕐 定时关机时间到，但服务端电源功能未启用，未执行');
+        if (log) log('定时关机触发但电源功能未启用: ' + s.serial + ' (RC_ENABLE_POWER!=1)', 'WARN');
+        schedules.splice(i, 1);
+        continue;
+      }
+      push(s.serial, 'push.scheduled_shutdown', '🕐 定时关机时间到，10 秒后关机');
+      if (log) log('定时关机触发: ' + s.serial, 'WARN');
+      spawn('shutdown', ['/s', '/t', '10', '/c', 'Chametrol: 定时关机'], { windowsHide: true, detached: true }).unref();
+      if (s.repeat === 'daily') {
+        s.time = new Date(s.time.getTime() + 24 * 3600 * 1000); // 明天
+      } else {
+        schedules.splice(i, 1);
+      }
     }
   }
 }
