@@ -1,14 +1,17 @@
 {
   "name": "chametrol-server",
   "version": "2.1.0",
-  "description": "",
-  "main": "_probe_ws.js",
+  "description": "Chametrol Windows server - WebSocket remote control endpoint",
+  "main": "control_server.js",
   "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1"
+    "start": "node control_server.js"
   },
-  "keywords": [],
-  "author": "",
-  "license": "ISC",
+  "keywords": [
+    "remote-control",
+    "websocket"
+  ],
+  "author": "YANYIyes",
+  "license": "MIT",
   "type": "commonjs",
   "dependencies": {
     "ws": "^8.21.3"

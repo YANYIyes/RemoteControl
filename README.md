@@ -11,14 +11,14 @@
 | Feature | Description |
 |---------|-------------|
 | 🖥 **Process Manager** | List all processes, search, force-kill |
-| 🔌 **Shutdown / Reboot** | **Disabled** — power actions permanently blocked by the admin |
+| 🔌 **Shutdown / Reboot** | **Disabled by default** — server needs `RC_ENABLE_POWER=1` to enable; phone app buttons permanently disabled |
 | 📊 **System Info** | OS, CPU load, memory, disk usage, uptime |
 | 📁 **File Browser** | Navigate directories, go back, see sizes |
 | 🖥️ **Live Screen View** | **View-only** real-time desktop (~3fps), fullscreen landscape |
 | 🔄 **Keep-alive** | Auto-reconnect (5s) + heartbeat (15s), survives rotation/page switches |
 | 🔐 **Device Auth** | Unauthorized devices rejected; new device → admin approves via terminal |
 | 🔔 **Push Alerts** *(v2.0)* | CPU spike alert, process-gone alert, scheduled-shutdown reminder — pushed straight to your phone notification |
-| ⏰ **Scheduled Shutdown** *(v2.0; **disabled since 2026-12-29**)* | Power actions are permanently blocked (no env switch) |
+| ⏰ **Scheduled Shutdown** *(v2.0)* | Same as above: server-side default off (`RC_ENABLE_POWER=1` to restore), not settable from the app |
 | 🎨 **Theme Colors** *(v2.0)* | 5 color themes (blue/purple/green/orange/night) switched in-app |
 | ⚙️ **Settings Screen** *(v2.0)* | Toggle notification permission, background persistence, per-alert switches, remember server address |
 | 🔋 **Background Persistence** *(v2.0)* | Foreground service keeps the app alive & connected in background (toggleable) |
@@ -87,7 +87,7 @@ The script auto-checks Node, installs deps, generates an empty `whitelist.json`,
 ## 📱 Android App (v2.1)
 
 - **Settings screen** (⚙ top-right): theme colors, remember-server toggle, notification permission, background service, alert switches (master / CPU / process).
-- **Scheduled shutdown**: **disabled** (power actions permanently blocked).
+- **Scheduled shutdown**: disabled by default server-side (`RC_ENABLE_POWER=1` to restore); not settable from the app.
 - **Foreground service**: keeps connection & alerts alive in the background; can be turned off in Settings (ACTION_STOP).
 
 ---

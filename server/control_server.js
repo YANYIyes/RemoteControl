@@ -101,10 +101,20 @@ async function listProcesses(search) {
     return { processes: result.slice(0, 500) };
   } catch (e) { return { error: '进程解析失败: ' + e.message }; }
 }
+// [2026-12-30 安全修复 P0] PID 严格校验 + execFile 无 shell，杜绝命令注入
+const { execFile } = require('child_process');
 async function killProcess(pid) {
-  const r = await run('taskkill /PID ' + pid + ' /F');
+  const n = Number(pid);
+  if (!Number.isInteger(n) || n <= 0 || n > 4294967295 || String(n) !== String(pid).trim()) {
+    return { error: '非法 PID: 必须是正整数' };
+  }
+  const r = await new Promise((resolve) => {
+    execFile('taskkill', ['/PID', String(n), '/F'], { windowsHide: true }, (err, stdout, stderr) => {
+      resolve({ code: err ? 1 : 0, stdout: (stdout || ''), stderr: (stderr || '') });
+    });
+  });
   if (r.code === 0) return { ok: true };
-  return { error: '未能终止进程 PID=' + pid + ' (可能不存在或无权限)' };
+  return { error: '未能终止进程 PID=' + n + ' (可能不存在或无权限)' };
 }
 // [2026-12-30 范围修正] 电源封锁仅针对手机 App 端；服务端保留调度实现但默认 disabled，需 RC_ENABLE_POWER=1 才恢复
 async function doShutdown(reason) {
