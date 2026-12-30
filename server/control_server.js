@@ -19,6 +19,8 @@ const path = require('path');
 const { SERVER_VERSION, POWER_ENABLED, sysinfoScript } = require('./rc_upgrade.js');
 const { handleFeatures, cleanupViewer } = require('./rc_features.js');
 const push = require('./rc_push.js');
+const v22 = require('./rc_v22.js');
+const crypto = require('crypto');
 
 // ---------- 配置 ----------
 const ROOT = __dirname;
@@ -29,6 +31,14 @@ const TLS_KEY = process.env.RC_TLS_KEY || '';
 const WHITELIST_FILE = path.join(ROOT, 'whitelist.json');
 const LOG_FILE = path.join(ROOT, 'control.log');
 const MAX_LOG_BYTES = 2 * 1024 * 1024; // 2MB 轮转
+
+// [v2.2 安全] 连接与消息限制
+const MAX_CONNECTIONS = Number(process.env.RC_MAX_CONN || 10);
+const WS_MAX_PAYLOAD = 64 * 1024 * 1024; // 64MB (容纳分块上传 base64)
+const MSG_MAX_TEXT = 64 * 1024 * 1024;   // 单条消息文本上限
+const HELLO_TIMEOUT_MS = 15000;          // 15s 内未完成 hello 则断开
+const CHALLENGE_TTL_MS = 60 * 1000;      // 挑战有效期 60s
+const pendingChallenges = new Map();     // serial -> { challenge, expires }
 
 // ---------- 工具 ----------
 function ts() { return new Date().toISOString().replace('T', ' ').replace('Z', ''); }
@@ -80,6 +90,23 @@ function isAllowed(serial) {
   }
 }
 const pendingAuth = {}; // serial -> { info, timer }
+
+// [v2.2] 设备公钥验证
+function getWlEntry(serial) {
+  try {
+    const fresh = JSON.parse(readWlFile());
+    return fresh.devices ? fresh.devices[serial] : undefined;
+  } catch (e) { return wl.devices ? wl.devices[serial] : undefined; }
+}
+function verifySignature(publicKeyPem, challenge, sigHex) {
+  try {
+    const keyObj = crypto.createPublicKey(publicKeyPem);
+    return crypto.verify(null, Buffer.from(challenge, 'utf8'), keyObj, Buffer.from(sigHex, 'hex'));
+  } catch (e) {
+    log('验签异常: ' + e.message, 'ERROR');
+    return false;
+  }
+}
 
 // ---------- 系统操作 ----------
 function run(cmd) {
@@ -192,11 +219,13 @@ function deviceHeartbeat(serial) {
 }
 
 // ---------- 消息分发 ----------
-function handleMessage(ws, msgText, serial) {
+async function handleMessage(ws, msgText, serial) {
   let msg;
   try { msg = JSON.parse(msgText); } catch (e) { return ws.send(JSON.stringify({ type: 'error', error: '非法JSON' })); }
   const reqSeq = msg.seq;
   const reply = (obj) => { try { if (reqSeq !== undefined && reqSeq !== null) obj.seq = reqSeq; ws.send(JSON.stringify(obj)); } catch(e){} };
+  // [v2.2] 先尝试扩展功能, 未命中再走原有指令集
+  if (await v22.handleExtended(msg, reply)) return;
   switch (msg.type) {
     case 'ping':
       deviceHeartbeat(serial);
@@ -286,18 +315,33 @@ if (TLS_CERT && TLS_KEY && fs.existsSync(TLS_CERT) && fs.existsSync(TLS_KEY)) {
     cert: fs.readFileSync(TLS_CERT),
     key: fs.readFileSync(TLS_KEY)
   });
-  wss = new WebSocket.Server({ server: httpsServer });
+  wss = new WebSocket.Server({ server: httpsServer, maxPayload: WS_MAX_PAYLOAD });
   httpsServer.listen(PORT, HOST, () => log('WSS (TLS) 监听 ' + HOST + ':' + PORT));
 } else {
-  wss = new WebSocket.Server({ port: PORT, host: HOST });
+  wss = new WebSocket.Server({ port: PORT, host: HOST, maxPayload: WS_MAX_PAYLOAD });
   wss.on('listening', () => log('WebSocket 监听 ' + HOST + ':' + PORT));
 }
 wss.on('connection', (ws, req) => {
   const remote = req.socket.remoteAddress + ':' + req.socket.remotePort;
+  // [v2.2] 连接数限制
+  if (wss.clients.size > MAX_CONNECTIONS) {
+    log('连接被拒 (超过上限 ' + MAX_CONNECTIONS + '): ' + remote, 'WARN');
+    try { ws.send(JSON.stringify({ type: 'error', error: '服务器连接数已达上限' })); } catch (e) {}
+    setTimeout(() => { try { ws.close(); } catch (e) {} }, 100);
+    return;
+  }
   log('收到连接: ' + remote);
 
   let authed = false;
   let serial = null;
+
+  // [v2.2] hello 超时: 15s 内未完成鉴权则断开
+  const helloTimer = setTimeout(() => {
+    if (!authed) {
+      log('连接超时未鉴权, 断开: ' + remote, 'WARN');
+      try { ws.close(); } catch (e) {}
+    }
+  }, HELLO_TIMEOUT_MS);
 
   ws.on('message', (data) => {
     let text = data.toString('utf8');
@@ -309,12 +353,36 @@ wss.on('connection', (ws, req) => {
       if (msg.type === 'hello') {
         serial = String(msg.serial || '').trim();
         if (!serial) return ws.send(JSON.stringify({ type: 'auth', ok: false, error: '缺少设备序列号' }));
+        // [v2.2] 设备公钥验证 (可选升级): 白名单里存了 publicKey 的设备必须签名验证
+        const wlEntry = getWlEntry(serial);
+        const needChallenge = !!(wlEntry && wlEntry.publicKey);
+        if (needChallenge && !msg.sig) {
+          // 下发挑战, 等 signed hello
+          const challenge = crypto.randomBytes(16).toString('hex');
+          pendingChallenges.set(serial, { challenge, expires: Date.now() + CHALLENGE_TTL_MS });
+          ws.send(JSON.stringify({ type: 'auth_challenge', challenge, method: 'ed25519' }));
+          return;
+        }
+        if (needChallenge && msg.sig) {
+          // 验签
+          const ch = pendingChallenges.get(serial);
+          pendingChallenges.delete(serial);
+          if (!ch || Date.now() > ch.expires) {
+            return ws.send(JSON.stringify({ type: 'auth', ok: false, error: '挑战已过期, 重连重试' }));
+          }
+          if (!verifySignature(wlEntry.publicKey, ch.challenge, msg.sig)) {
+            log('签名验证失败: ' + serial + ' from ' + remote, 'WARN');
+            return ws.send(JSON.stringify({ type: 'auth', ok: false, error: '签名验证失败' }));
+          }
+          log('设备签名验证通过: ' + serial);
+        }
         if (isAllowed(serial)) {
           authed = true;
           deviceHeartbeat(serial);
           push.registerDevice(serial, ws);
           log('设备鉴权通过: ' + serial);
-          ws.send(JSON.stringify({ type: 'auth', ok: true, device: serial }));
+          try { clearTimeout(helloTimer); } catch (e) {}
+          ws.send(JSON.stringify({ type: 'auth', ok: true, device: serial, version: SERVER_VERSION }));
         } else {
           const info = { name: msg.deviceName, model: msg.deviceModel, serial };
           if (!pendingAuth[serial]) {
@@ -330,11 +398,20 @@ wss.on('connection', (ws, req) => {
       return;
     }
 
-    handleMessage(ws, text, serial);
+    // [v2.2] 消息大小限制
+    if (text.length > MSG_MAX_TEXT) {
+      return ws.send(JSON.stringify({ type: 'error', error: '消息过大' }));
+    }
+
+    handleMessage(ws, text, serial).catch(e => {
+      log('handleMessage 异常: ' + e.message, 'ERROR');
+      try { ws.send(JSON.stringify({ type: 'error', error: '服务器内部错误' })); } catch (e2) {}
+    });
   });
 
   ws.on('error', (e) => log('连接错误: ' + e.message, 'WARN'));
   ws.on('close', () => {
+    try { clearTimeout(helloTimer); } catch (e) {}
     cleanupViewer(ws);
     push.unregisterDevice(ws);
     log('连接关闭: ' + remote + (serial ? ' (设备 ' + serial + ')' : ''));

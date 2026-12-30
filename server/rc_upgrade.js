@@ -10,7 +10,7 @@ const fs = require('fs');
 const path = require('path');
 
 const ROOT = __dirname;
-const SERVER_VERSION = '2.1';
+const SERVER_VERSION = '2.2';
 // [2026-12-30 范围修正] 电源封锁仅针对手机 App 端；服务端默认停用，需 RC_ENABLE_POWER=1 恢复
 const POWER_ENABLED = process.env.RC_ENABLE_POWER === '1';
 
